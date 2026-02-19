@@ -11,7 +11,12 @@ class MyApp extends StatelessWidget {
   ///
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(debugShowCheckedModeBanner: false, home: ArrowHorizontalRandomSamplePage());
+    return const MaterialApp(
+      themeMode: ThemeMode.dark,
+
+      debugShowCheckedModeBanner: false,
+      home: ArrowHorizontalRandomSamplePage(),
+    );
   }
 }
 
@@ -56,9 +61,13 @@ class _ArrowHorizontalRandomSamplePageState extends State<ArrowHorizontalRandomS
     super.initState();
     _scrollController.addListener(_onScroll);
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _updatePoints(_selectedNumber);
-    });
+    // WidgetsBinding.instance.addPostFrameCallback((_) {
+    //   _updatePoints(_selectedNumber);
+    // });
+    //
+    //
+    //
+    //
   }
 
   ///
@@ -142,60 +151,56 @@ class _ArrowHorizontalRandomSamplePageState extends State<ArrowHorizontalRandomS
     });
   }
 
-  ///
-  void _clear() {
-    setState(() {
-      _selectedNumber = null;
-      _fromPoint = null;
-      _toPoint = null;
-    });
-  }
+  // ///
+  // void _clear() {
+  //   setState(() {
+  //     _selectedNumber = null;
+  //     _fromPoint = null;
+  //     _toPoint = null;
+  //   });
+  // }
 
   ///
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('FROM(上) → TO(下) / 横スクロール / ランダム配置'),
-        actions: <Widget>[
-          IconButton(
-            tooltip: '座標を再計算',
-            icon: const Icon(Icons.refresh),
-            onPressed: () => _updatePoints(_selectedNumber),
-          ),
-          IconButton(tooltip: '解除', icon: const Icon(Icons.clear), onPressed: _clear),
-        ],
-      ),
+      backgroundColor: Colors.white60,
+
+      // appBar: AppBar(
+      //   title: const Text('FROM(上) → TO(下) / 横スクロール / ランダム配置'),
+      //   actions: <Widget>[
+      //     IconButton(
+      //       tooltip: '座標を再計算',
+      //       icon: const Icon(Icons.refresh),
+      //       onPressed: () => _updatePoints(_selectedNumber),
+      //     ),
+      //     IconButton(tooltip: '解除', icon: const Icon(Icons.clear), onPressed: _clear),
+      //   ],
+      // ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Stack(
-              key: _stackKey,
-              children: <Widget>[
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF7F7FB),
-                      border: Border.all(color: Colors.black12),
-                    ),
-                  ),
+        child: Stack(
+          key: _stackKey,
+          children: <Widget>[
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black,
+                  border: Border.all(color: Colors.black12),
                 ),
-
-                // ★横スクロール領域（FROM行 + TO行）
-                Positioned.fill(child: _content()),
-
-                // ★矢印（スクロールでズレないように座標を追従更新）
-                IgnorePointer(
-                  child: CustomPaint(
-                    size: Size.infinite,
-                    painter: _StraightArrowPainter(fromPoint: _fromPoint, toPoint: _toPoint),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+
+            // ★横スクロール領域（FROM行 + TO行）
+            Positioned.fill(child: _content()),
+
+            // ★矢印（スクロールでズレないように座標を追従更新）
+            IgnorePointer(
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _StraightArrowPainter(fromPoint: _fromPoint, toPoint: _toPoint),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -225,7 +230,7 @@ class _ArrowHorizontalRandomSamplePageState extends State<ArrowHorizontalRandomS
             }).toList(),
           ),
 
-          const SizedBox(height: 140), // 上下の距離（矢印が見やすい）
+          const SizedBox(height: 250), // 上下の距離（矢印が見やすい）
           // TO（下） ※並び順が別（ランダム）
           Row(
             children: _toOrder.map((int n) {
@@ -282,25 +287,25 @@ class _StraightArrowPainter extends CustomPainter {
       return;
     }
 
-    final Paint border = Paint()
-      ..color = Colors.black87
-      ..strokeWidth = 12
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
+    // final Paint border = Paint()
+    //   ..color = Colors.white
+    //   ..strokeWidth = 5
+    //   ..strokeCap = StrokeCap.round
+    //   ..style = PaintingStyle.stroke;
 
     final Paint stroke = Paint()
-      ..color = const Color(0xFF146A8A)
-      ..strokeWidth = 8
+      ..color = Colors.redAccent
+      ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
 
     // 直線
-    canvas.drawLine(fromPoint!, toPoint!, border);
+    //    canvas.drawLine(fromPoint!, toPoint!, border);
     canvas.drawLine(fromPoint!, toPoint!, stroke);
 
     // ヘッド
     _drawHead(canvas, stroke);
-    _drawHead(canvas, border);
+    //    _drawHead(canvas, border);
   }
 
   ///
