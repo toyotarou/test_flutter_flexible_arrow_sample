@@ -1,0 +1,334 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MyApp());
+
+/////////////////////////////////////////////////////////////////////////
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(debugShowCheckedModeBanner: false, home: ArrowNumberInputSamplePage());
+  }
+}
+
+/////////////////////////////////////////////////////////////////////////
+
+class ArrowNumberInputSamplePage extends StatefulWidget {
+  const ArrowNumberInputSamplePage({super.key});
+
+  @override
+  State<ArrowNumberInputSamplePage> createState() => _ArrowNumberInputSamplePageState();
+}
+
+class _ArrowNumberInputSamplePageState extends State<ArrowNumberInputSamplePage> {
+  final GlobalKey _stackKey = GlobalKey();
+
+  final List<int> _fromOrder = const <int>[1, 4, 5, 3, 2];
+  final List<int> _toOrder = const <int>[5, 3, 4, 2, 1];
+
+  late final Map<int, GlobalKey> _fromKeys = <int, GlobalKey<State<StatefulWidget>>>{
+    for (final int n in _fromOrder) n: GlobalKey(debugLabel: 'from_$n'),
+  };
+
+  late final Map<int, GlobalKey> _toKeys = <int, GlobalKey<State<StatefulWidget>>>{
+    for (final int n in _toOrder) n: GlobalKey(debugLabel: 'to_$n'),
+  };
+
+  // ★ スクロール追従用
+  final ScrollController _scrollController = ScrollController();
+  bool _scrollRecalcScheduled = false;
+
+  int? _selectedNumber;
+
+  Offset? _fromPoint;
+  Offset? _toPoint;
+
+  ///
+  @override
+  void initState() {
+    super.initState();
+
+    // スクロールのたびに「選択中の矢印」の座標を追従更新する
+    _scrollController.addListener(_onScroll);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fromToPointSetting(_selectedNumber);
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  //////////////////////////////////////////////////////////////////////////////
+
+  void _onScroll() {
+    if (_selectedNumber == null) {
+      return;
+    }
+
+    // 毎ピクセル setState は重いので「1フレームに1回」だけ再計算する
+    if (_scrollRecalcScheduled) {
+      return;
+    }
+    _scrollRecalcScheduled = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollRecalcScheduled = false;
+      if (!mounted) return;
+      _fromToPointSetting(_selectedNumber);
+    });
+  }
+
+  //////////////////////////////////////////////////////////////////////////////
+
+  ///
+  void _fromToPointSetting(int? number) {
+    if (number == null) {
+      setState(() {
+        _fromPoint = null;
+        _toPoint = null;
+      });
+      return;
+    }
+
+    final Offset? from = _anchorInStack(_fromKeys[number]!, anchor: const Offset(1.0, 0.5));
+    final Offset? to = _anchorInStack(_toKeys[number]!, anchor: const Offset(0.0, 0.5));
+
+    setState(() {
+      _fromPoint = from;
+      _toPoint = to;
+    });
+  }
+
+  ///
+  Offset? _anchorInStack(GlobalKey key, {Offset anchor = const Offset(0.5, 0.5)}) {
+    final BuildContext? targetCtx = key.currentContext;
+    final BuildContext? stackCtx = _stackKey.currentContext;
+    if (targetCtx == null || stackCtx == null) {
+      return null;
+    }
+
+    final RenderObject? targetRo = targetCtx.findRenderObject();
+    final RenderObject? stackRo = stackCtx.findRenderObject();
+    if (targetRo is! RenderBox || stackRo is! RenderBox) {
+      return null;
+    }
+
+    final Size size = targetRo.size;
+    final Offset global = targetRo.localToGlobal(Offset(size.width * anchor.dx, size.height * anchor.dy));
+    return stackRo.globalToLocal(global);
+  }
+
+  ///
+  void _onTapFromBox(int n) {
+    setState(() {
+      _selectedNumber = _selectedNumber == n ? null : n;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fromToPointSetting(_selectedNumber);
+    });
+  }
+
+  ///
+  void _clear() {
+    setState(() {
+      _selectedNumber = null;
+      _fromPoint = null;
+      _toPoint = null;
+    });
+  }
+
+  //////////////////////////////////////////////////////////////////////////////
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('左ボックスタップ → 矢印描画（スクロール追従）'),
+        actions: <Widget>[
+          IconButton(icon: const Icon(Icons.refresh), onPressed: () => _fromToPointSetting(_selectedNumber)),
+          IconButton(icon: const Icon(Icons.clear), onPressed: _clear),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: <Widget>[
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(
+                    key: _stackKey,
+                    children: <Widget>[
+                      Positioned.fill(child: Container(color: const Color(0xFFF7F7FB))),
+                      Positioned.fill(child: _content()),
+
+                      IgnorePointer(
+                        child: CustomPaint(
+                          size: Size.infinite,
+                          painter: _StraightArrowSinglePainter(
+                            number: _selectedNumber,
+                            fromPoint: _fromPoint,
+                            toPoint: _toPoint,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  ///
+  Widget _content() {
+    return SingleChildScrollView(
+      controller: _scrollController, // ★ここが重要：スクロールを監視できる
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(child: _buildFromColumn()),
+          const SizedBox(width: 40),
+          SizedBox(width: 150, child: _buildToColumn()),
+        ],
+      ),
+    );
+  }
+
+  ///
+  Widget _buildFromColumn() {
+    return Column(
+      children: List.generate(_fromOrder.length, (int i) {
+        final int n = _fromOrder[i];
+        final bool selected = _selectedNumber == n;
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: GestureDetector(
+            onTap: () => _onTapFromBox(n),
+            child: _Box(
+              key: _fromKeys[n],
+              label: '$n',
+              height: 140,
+              // ★高さ2倍（70→140）
+              width: double.infinity,
+              selected: selected,
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  ///
+  Widget _buildToColumn() {
+    return Column(
+      children: List.generate(_toOrder.length, (int i) {
+        final int n = _toOrder[i];
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: _Box(
+            key: _toKeys[n],
+            label: '$n',
+            height: 140,
+            // ★高さ2倍（70→140）
+            width: 150,
+            selected: false,
+          ),
+        );
+      }),
+    );
+  }
+}
+
+/////////////////////////////////////////////////////////////////////////
+
+class _Box extends StatelessWidget {
+  const _Box({super.key, required this.label, required this.height, required this.width, required this.selected});
+
+  final String label;
+  final double height;
+  final double width;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: height,
+      width: width.isInfinite ? null : width,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(width: 3, color: selected ? Colors.orange : Colors.black),
+      ),
+      child: Text(label, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
+/////////////////////////////////////////////////////////////////////////
+
+class _StraightArrowSinglePainter extends CustomPainter {
+  _StraightArrowSinglePainter({required this.number, required this.fromPoint, required this.toPoint});
+
+  final int? number;
+  final Offset? fromPoint;
+  final Offset? toPoint;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (number == null || fromPoint == null || toPoint == null) {
+      return;
+    }
+
+    final Paint border = Paint()
+      ..color = Colors.black87
+      ..strokeWidth = 12
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final Paint stroke = Paint()
+      ..color = const Color(0xFF146A8A)
+      ..strokeWidth = 8
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    canvas.drawLine(fromPoint!, toPoint!, border);
+    canvas.drawLine(fromPoint!, toPoint!, stroke);
+
+    _drawHead(canvas, border);
+    _drawHead(canvas, stroke);
+  }
+
+  void _drawHead(Canvas canvas, Paint paint) {
+    final double angle = math.atan2(toPoint!.dy - fromPoint!.dy, toPoint!.dx - fromPoint!.dx);
+    const double len = 22.0;
+    const double ang = 0.65;
+
+    final Offset p1 = Offset(toPoint!.dx - len * math.cos(angle - ang), toPoint!.dy - len * math.sin(angle - ang));
+    final Offset p2 = Offset(toPoint!.dx - len * math.cos(angle + ang), toPoint!.dy - len * math.sin(angle + ang));
+
+    canvas.drawLine(toPoint!, p1, paint);
+    canvas.drawLine(toPoint!, p2, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _StraightArrowSinglePainter oldDelegate) {
+    return oldDelegate.number != number || oldDelegate.fromPoint != fromPoint || oldDelegate.toPoint != toPoint;
+  }
+}
