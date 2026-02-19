@@ -72,14 +72,20 @@ class _ArrowHorizontalRandomSamplePageState extends State<ArrowHorizontalRandomS
   ///
   // スクロール中も矢印がズレないように、1フレームに1回だけ座標を更新
   void _onScroll() {
-    if (_selectedNumber == null) return;
+    if (_selectedNumber == null) {
+      return;
+    }
 
-    if (_scheduled) return;
+    if (_scheduled) {
+      return;
+    }
     _scheduled = true;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduled = false;
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       _updatePoints(_selectedNumber);
     });
   }
@@ -110,11 +116,15 @@ class _ArrowHorizontalRandomSamplePageState extends State<ArrowHorizontalRandomS
   Offset? _anchorInStack(GlobalKey key, {required Offset anchor}) {
     final BuildContext? targetCtx = key.currentContext;
     final BuildContext? stackCtx = _stackKey.currentContext;
-    if (targetCtx == null || stackCtx == null) return null;
+    if (targetCtx == null || stackCtx == null) {
+      return null;
+    }
 
     final RenderObject? targetRo = targetCtx.findRenderObject();
     final RenderObject? stackRo = stackCtx.findRenderObject();
-    if (targetRo is! RenderBox || stackRo is! RenderBox) return null;
+    if (targetRo is! RenderBox || stackRo is! RenderBox) {
+      return null;
+    }
 
     final Size size = targetRo.size;
     final Offset global = targetRo.localToGlobal(Offset(size.width * anchor.dx, size.height * anchor.dy));
@@ -268,7 +278,9 @@ class _StraightArrowPainter extends CustomPainter {
   ///
   @override
   void paint(Canvas canvas, Size size) {
-    if (fromPoint == null || toPoint == null) return;
+    if (fromPoint == null || toPoint == null) {
+      return;
+    }
 
     final Paint border = Paint()
       ..color = Colors.black87
